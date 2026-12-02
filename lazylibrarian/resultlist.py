@@ -24,6 +24,7 @@ from lazylibrarian import database
 from lazylibrarian.anna_download_policy import (
     ANNA_AUTH_FAILURES, anna_account_failure, anna_file_retry_due, anna_file_availability_failure,
 )
+from lazylibrarian.box_helper_handoff import IDENTITY_LIMITATION_PREFIX
 from lazylibrarian.common import only_punctuation
 from lazylibrarian.calibre_failure_policy import calibre_command_crashed
 from lazylibrarian.ebook_identity import ebook_graphic_volume_unverified, ebook_volume_conflict
@@ -222,6 +223,9 @@ def _failed_source_retryable(row, auxinfo, author='', title=''):
         status = row['Status'] if 'Status' in row.keys() else ''
         result = row['DLResult'] if 'DLResult' in row.keys() else ''
     if status != 'Failed':
+        return False
+    # Client identity compatibility is an operator hold, not bad book content.
+    if str(result).startswith(IDENTITY_LIMITATION_PREFIX):
         return False
     if (auxinfo == 'eBook' and str(_row_value(row, 'Source') or '').casefold() == 'direct'
             and str(_row_value(row, 'NZBmode') or '').casefold() == 'direct'

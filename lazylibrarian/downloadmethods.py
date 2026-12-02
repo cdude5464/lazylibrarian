@@ -1168,6 +1168,9 @@ def tor_dl_method(bookid=None, tor_title=None, tor_url=None, library='eBook', la
                                                                     provider_options, label=qb_label)
             if not download_id:
                 qbittorrent_failure = redact_url(res) if res else ''
+                if (qbittorrent.helper_owns_qbittorrent_lifecycle()
+                        and qbittorrent_failure.startswith(qbittorrent.IDENTITY_LIMITATION_PREFIX)):
+                    return False, qbittorrent_failure
             if download_id and adopted and qbittorrent.helper_owns_qbittorrent_lifecycle():
                 return False, 'Refusing fresh helper adoption of a pre-existing qBittorrent torrent'
             if download_id and qbittorrent.helper_owns_qbittorrent_lifecycle() and str(res).startswith(qbittorrent.POLICY_QUARANTINE_PREFIX):

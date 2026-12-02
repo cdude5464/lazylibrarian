@@ -24,6 +24,7 @@ from lazylibrarian import i18n
 from lazylibrarian.config2 import CONFIG
 from lazylibrarian.box_helper_handoff import (
     POLICY_QUARANTINE_PREFIX,
+    IDENTITY_LIMITATION_PREFIX,
     configured_qbittorrent_lifecycle_owner,
     helper_owns_qbittorrent_lifecycle,
     validate_box_helper_handoff_config,
@@ -501,7 +502,7 @@ def wait_for_torrent(qbclient, dlcommslogger, hashid, result, label):
     if helper_owns_qbittorrent_lifecycle() and added_ids:
         if (len(added_ids) != 1 or not valid_infohash(added_ids[0])
                 or added_ids[0].lower() != hashid.lower()):
-            return False, 'qBittorrent identity differs from durable add intent; retained for operator review', False
+            return False, identity_limitation(hashid, canonical=added_ids[0] if len(added_ids) == 1 else None), False
 
     if state == 'rejected':
         res = "qBittorrent rejected the torrent add"
@@ -540,7 +541,7 @@ def wait_for_torrent(qbclient, dlcommslogger, hashid, result, label):
         if torrent:
             if (helper_owns_qbittorrent_lifecycle() and isinstance(torrent, dict)
                     and torrent.get('hash') and torrent_id(torrent) != hashid):
-                return False, 'qBittorrent identity differs from durable add intent; retained for operator review', False
+                return False, identity_limitation(hashid, torrent=torrent), False
             pause_torrent(qbclient, dlcommslogger, hashid)
             if count > 1:
                 dlcommslogger.debug(f"hashid found in torrent list after {count} seconds")
@@ -557,7 +558,7 @@ def wait_for_torrent(qbclient, dlcommslogger, hashid, result, label):
     if torrent:
         found = torrent_id(torrent, hashid)
         if helper_owns_qbittorrent_lifecycle() and found != hashid:
-            return False, 'qBittorrent identity differs from durable add intent; retained for operator review', False
+            return False, identity_limitation(hashid, torrent=torrent), False
         dlcommslogger.debug(f"Found {hashid} in the torrent list under id {found}")
         pause_torrent(qbclient, dlcommslogger, found)
         return found, '', False
@@ -936,6 +937,23 @@ def preserve_rejected_torrent(hashid, provider_options):
     return True
 
 
+def identity_limitation(expected, torrent=None, canonical=None):
+    """Sanitized diagnostic only; never an ownership or alias attestation."""
+    details = ['unsupported exact-hash identity; retained for operator review']
+    if valid_infohash(expected):
+        details.append('expected=' + expected.lower())
+    if isinstance(torrent, dict):
+        canonical = torrent.get('hash')
+    if valid_infohash(canonical):
+        details.append('canonical=' + canonical.lower())
+    if isinstance(torrent, dict):
+        generation = torrent.get('added_on')
+        if (isinstance(generation, (int, float)) and not isinstance(generation, bool)
+                and generation > 0 and generation < float('inf')):
+            details.append('added_on=' + str(generation))
+    return IDENTITY_LIMITATION_PREFIX + ' ' + '; '.join(details)
+
+
 def helper_add_preflight(qbclient, hashid):
     """Refuse fresh LL adoption of any already-held helper torrent.
 
@@ -945,15 +963,25 @@ def helper_add_preflight(qbclient, hashid):
     """
     if not helper_owns_qbittorrent_lifecycle():
         return ''
+    if not valid_infohash(hashid):
+        return 'Cannot verify qBittorrent ownership before add: invalid expected identity'
     try:
         validate_box_helper_handoff_config()
     except RuntimeError:
         return 'Refusing qBittorrent add without the paired durable helper ownership configuration'
     try:
-        existing = find_torrent(qbclient, hashid, full_scan=True)
+        snapshot = qbclient.torrents()
+        if not isinstance(snapshot, list) or any(not isinstance(row, dict) or not valid_infohash(row.get('hash')) for row in snapshot):
+            return 'Cannot verify qBittorrent ownership before add: incomplete torrent snapshot'
+        matches = [row for row in snapshot if matches_hash(row, hashid)]
     except Exception as exc:
         return f'Cannot verify qBittorrent ownership before add: {type(exc).__name__}'
-    if existing:
+    if len(matches) > 1:
+        return identity_limitation(hashid) + '; ambiguous existing identities'
+    if matches:
+        existing = matches[0]
+        if torrent_id(existing) != hashid.lower():
+            return identity_limitation(hashid, torrent=existing)
         return 'Refusing fresh helper adoption of a pre-existing qBittorrent torrent'
     return ''
 
@@ -964,7 +992,7 @@ def verify_provider_add_result(qbclient, result, provider_options, expected_hash
     if not hashid or not helper_owns_qbittorrent_lifecycle():
         return result
     if expected_hash and hashid.lower() != expected_hash.lower():
-        return False, 'qBittorrent identity differs from durable add intent; retained for operator review', False
+        return False, identity_limitation(expected_hash, canonical=hashid), False
     if adopted:
         return False, 'Refusing fresh helper adoption of a pre-existing qBittorrent torrent', False
     mismatch = ''

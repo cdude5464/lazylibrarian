@@ -1249,7 +1249,7 @@ def get_work_series(bookid=None, source='GR', reason=""):
 
         rootxml, _ = gr_xml_request(seriesurl)
         if rootxml is None:
-            logger.warning(f'Error getting XML for {seriesurl}')
+            logger.warning('Error getting XML for Goodreads work series lookup')
         else:
             resultxml = rootxml.iter('series_work')
             for item in resultxml:

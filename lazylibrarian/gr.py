@@ -718,7 +718,7 @@ class GoodReads:
                                         book_url = '/'.join([CONFIG['GR_URL'],
                                                              f"book/isbn/{book.find(find_field).text}"
                                                              f"?{urlencode(self.params)}"])
-                                    self.logger.debug(f"Book URL: {book_url}")
+                                    self.logger.debug('Getting Goodreads book-page XML')
                                     if book_language == "Unknown":
                                         book_language = ""
                                     try:
@@ -731,7 +731,7 @@ class GoodReads:
                                                 bk_language = book_rootxml.find('./book/language_code').text
                                                 if bk_language:
                                                     book_language = bk_language
-                                                    lang_source = f'bookpage {book_url}'
+                                                    lang_source = 'bookpage'
                                             except Exception as e:
                                                 self.logger.error(
                                                     f"{type(e).__name__} finding language_code in book xml: "

@@ -105,3 +105,73 @@ class GoodreadsBookPageLoggingTest(unittest.TestCase):
                 self.assertIn('en bookpage A Book', '\n'.join(logged.output))
                 for sensitive in (secret, url_secret, env['book_url'], 'key=', 'https://'):
                     self.assertNotIn(sensitive, '\n'.join(logged.output))
+
+class GoodreadsRequestDiagnosticsTest(unittest.TestCase):
+    def config(self):
+        class Config(FakeConfig):
+            def get_csv(self, key): return self.get(key, '')
+            def get_int(self, key): return int(self.get(key, 0))
+        return Config(GR_URL='https://metadata.invalid/FABRICATED-private-path',
+                      GR_API='FABRICATED-gr-request-secret')
+
+    def test_all_search_diagnostics_are_static_operation_labels(self):
+        import ast
+        import inspect
+        import logging
+        from types import SimpleNamespace
+        from lazylibrarian import gr
+        tree = ast.parse(inspect.getsource(gr))
+        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Expr)
+                 and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Attribute)
+                 and n.value.func.attr == 'debug' and isinstance(n.value.func.value, ast.Attribute)
+                 and n.value.func.value.attr == 'searchinglogger'
+                 and n.value.args and (
+                     isinstance(n.value.args[0], ast.Name) and n.value.args[0].id in {'url', 'set_url'}
+                     or isinstance(n.value.args[0], ast.Constant) and isinstance(n.value.args[0].value, str)
+                     and n.value.args[0].value.startswith('Goodreads '))]
+        self.assertEqual(len(calls), 8)
+        self.assertTrue(all(len(n.value.args) == 1 and isinstance(n.value.args[0], ast.Constant)
+                            and isinstance(n.value.args[0].value, str) for n in calls))
+        env = {'self': SimpleNamespace(searchinglogger=logging.getLogger('gr-static-secret-test')),
+               'url': 'https://metadata.invalid/?key=FABRICATED-secret',
+               'set_url': 'https://metadata.invalid/?key=FABRICATED-secret'}
+        with self.assertLogs('gr-static-secret-test', level='DEBUG') as logged:
+            exec(compile(ast.Module(body=calls, type_ignores=[]), '<actual-gr-request-diagnostics>', 'exec'), env)
+        self.assertNotIn('FABRICATED-secret', '\n'.join(logged.output))
+        self.assertNotIn('https://', '\n'.join(logged.output))
+
+    def test_author_id_request_exception_keeps_return_without_url_or_error_text(self):
+        from lazylibrarian import gr
+        config = self.config()
+        exception = RuntimeError('request failed with https://metadata.invalid/?key=' + config['GR_API'])
+        with (patch.object(gr, 'CONFIG', config),
+              patch.object(gr, 'gr_xml_request', side_effect=exception) as fetch,
+              self.assertLogs(level='DEBUG') as logged):
+            result = gr.GoodReads().find_author_id('Example Author')
+        self.assertEqual(result, {})
+        self.assertIn(config['GR_API'], fetch.call_args.args[0])
+        self.assertEqual(fetch.call_args.kwargs, {'use_cache': True})
+        self.assertIn('RuntimeError finding authorid', '\n'.join(logged.output))
+        for secret in (config['GR_API'], 'FABRICATED-private-path', str(exception)):
+            self.assertNotIn(secret, '\n'.join(logged.output))
+
+    def test_refresh_request_exception_keeps_failed_result_without_persisting_url(self):
+        from unittest.mock import Mock
+        from lazylibrarian import gr
+        config = self.config()
+        exception = RuntimeError('request failed with https://metadata.invalid/?key=' + config['GR_API'])
+        db = Mock()
+        with (patch.object(gr, 'CONFIG', config),
+              patch.object(gr, 'gr_xml_request', side_effect=exception) as fetch,
+              patch.object(gr.database, 'DBConnection', return_value=db),
+              self.assertLogs(level='DEBUG') as logged):
+            result = gr.GoodReads().add_bookid_to_db('123')
+        self.assertFalse(result)
+        self.assertIn(config['GR_API'], fetch.call_args.args[0])
+        self.assertIn('UPDATE books SET ScanResult', db.action.call_args.args[0])
+        self.assertIn('RuntimeError', db.action.call_args.args[1][0])
+        self.assertEqual(db.action.call_args.args[1][1], '123')
+        for secret in (config['GR_API'], 'FABRICATED-private-path', str(exception)):
+            self.assertNotIn(secret, '\n'.join(logged.output))
+            self.assertNotIn(secret, db.action.call_args.args[1][0])
+        db.close.assert_called_once()

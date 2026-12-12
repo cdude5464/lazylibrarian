@@ -169,14 +169,14 @@ class GoodReads:
             set_url = '/'.join([CONFIG['GR_URL'],
                                 f"search.xml?q={url}&{urlencode(self.params)}"])
             self.logger.debug(f'Now searching GoodReads API with searchterm: {searchterm}')
-            self.searchinglogger.debug(set_url)
+            self.searchinglogger.debug('Goodreads search XML request')
 
             resultcount = 0
             try:
                 try:
                     rootxml, in_cache = gr_xml_request(set_url)
                 except Exception as e:
-                    self.logger.error(f"{type(e).__name__} finding gr results: {str(e)}")
+                    self.logger.error(f"{type(e).__name__} finding gr results")
                     queue.put(resultlist)
                     return
                 if rootxml is None:
@@ -336,7 +336,7 @@ class GoodReads:
                     else:
                         url = f"{set_url}&page={str(loop_count)}"
                         resultxml = None
-                        self.searchinglogger.debug(set_url)
+                        self.searchinglogger.debug('Goodreads search results page XML request')
                         try:
                             rootxml, in_cache = gr_xml_request(url)
                             if rootxml is None:
@@ -347,7 +347,7 @@ class GoodReads:
                                     api_hits += 1
                         except Exception as e:
                             resultxml = None
-                            self.logger.error(f"{type(e).__name__} finding page {loop_count} of results: {str(e)}")
+                            self.logger.error(f"{type(e).__name__} finding page {loop_count} of results")
 
                     if resultxml and all(False for _ in resultxml):  # returns True if iterator is empty
                         resultxml = None
@@ -385,10 +385,10 @@ class GoodReads:
         url = '/'.join([CONFIG['GR_URL'], 'api/author_url/'])
         try:
             url += f"{quote(make_utf8bytes(author)[0])}?{urlencode(self.params)}"
-            self.searchinglogger.debug(url)
+            self.searchinglogger.debug('Goodreads author ID XML request')
             rootxml, _ = gr_xml_request(url, use_cache=not refresh)
         except Exception as e:
-            self.logger.error(f"{type(e).__name__} finding authorid: {url}, {str(e)}")
+            self.logger.error(f"{type(e).__name__} finding authorid")
             return {}
         if rootxml is None:
             self.logger.debug("Error requesting authorid")
@@ -431,10 +431,10 @@ class GoodReads:
                         f"author/show/{authorid}.xml?{urlencode(self.params)}"])
 
         try:
-            self.searchinglogger.debug(url)
+            self.searchinglogger.debug('Goodreads author info XML request')
             rootxml, _ = gr_xml_request(url)
         except Exception as e:
-            self.logger.error(f"{type(e).__name__} getting author info: {str(e)}")
+            self.logger.error(f"{type(e).__name__} getting author info")
             return {}
         if rootxml is None:
             self.logger.debug(f"Failed to get author info for {authorid}")
@@ -538,10 +538,10 @@ class GoodReads:
             url = '/'.join([CONFIG['GR_URL'],
                             f"author/list/{gr_id}.xml?{urlencode(self.params)}"])
             try:
-                self.searchinglogger.debug(url)
+                self.searchinglogger.debug('Goodreads author books XML request')
                 rootxml, in_cache = gr_xml_request(url, use_cache=not refresh)
             except Exception as e:
-                self.logger.error(f"{type(e).__name__} fetching author books: {str(e)}")
+                self.logger.error(f"{type(e).__name__} fetching author books")
                 return
             if rootxml is None:
                 self.logger.debug("Error requesting author books")
@@ -768,7 +768,7 @@ class GoodReads:
                                                 pass
 
                                     except Exception as e:
-                                        self.logger.error(f"{type(e).__name__} getting book xml: {str(e)}")
+                                        self.logger.error(f"{type(e).__name__} getting book xml")
 
                                     if not in_cache:
                                         gr_lang_hits += 1
@@ -1309,7 +1309,7 @@ class GoodReads:
                                         f"author/list/{gr_id}.xml?{urlencode(self.params)}&page={str(loop_count)}"])
                         resultxml = None
                         try:
-                            self.searchinglogger.debug(url)
+                            self.searchinglogger.debug('Goodreads author books page XML request')
                             rootxml, in_cache = gr_xml_request(url, use_cache=not refresh)
                             if rootxml is None:
                                 self.logger.debug('Failed to get next page of results')
@@ -1319,7 +1319,7 @@ class GoodReads:
                                     api_hits += 1
                         except Exception as e:
                             resultxml = None
-                            self.logger.error(f"{type(e).__name__} finding next page of results: {str(e)}")
+                            self.logger.error(f"{type(e).__name__} finding next page of results")
 
                     if resultxml and all(False for _ in resultxml):  # returns True if iterator is empty
                         resultxml = None
@@ -1431,7 +1431,7 @@ class GoodReads:
             for page in pages:
                 url = '/'.join([CONFIG['GR_URL'], f"book/id_to_work_id/{page}?{urlencode(self.params)}"])
                 try:
-                    self.searchinglogger.debug(url)
+                    self.searchinglogger.debug('Goodreads work IDs XML request')
                     rootxml, _ = gr_xml_request(url, use_cache=False)
                     if rootxml is None:
                         self.logger.debug(f"Failed to get id_to_work_id page {page}")
@@ -1458,7 +1458,7 @@ class GoodReads:
                                         db.upsert("books", new_value_dict, control_value_dict)
 
                 except Exception as e:
-                    self.logger.error(f"{type(e).__name__} parsing id_to_work_id page: {str(e)}")
+                    self.logger.error(f"{type(e).__name__} parsing id_to_work_id page")
             self.logger.debug(f"BookID/WorkID Found {found}, Differ {differ}, Missing {len(notfound)}")
 
             cnt = 0
@@ -1514,7 +1514,7 @@ class GoodReads:
         # but book/show/{id}.xml?key= returns HTTP 200 with valid XML
         url = '/'.join([CONFIG['GR_URL'], f"book/show/{bookid}.xml?{urlencode(self.params)}"])
         try:
-            self.searchinglogger.debug(url)
+            self.searchinglogger.debug('Goodreads book details XML request')
             rootxml, _ = gr_xml_request(url)
             if rootxml is None:
                 # Was silently swallowed at debug level - invisible at INFO log level, so
@@ -1532,11 +1532,11 @@ class GoodReads:
                 db.close()
                 return False
         except Exception as e:
-            msg = f"Refresh failed for book {bookid} - {type(e).__name__}: {str(e)}"
+            msg = f"Refresh failed for book {bookid} - {type(e).__name__}"
             self.logger.error(msg)
             db = database.DBConnection()
             db.action("UPDATE books SET ScanResult=? WHERE BookID=?",
-                     (f"[Refresh Failed {today()}] {type(e).__name__}: {str(e)}", bookid))
+                     (f"[Refresh Failed {today()}] {type(e).__name__}", bookid))
             db.close()
             return False
 

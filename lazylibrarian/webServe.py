@@ -9426,6 +9426,7 @@ class WebInterface:
     @cherrypy.expose
     @require_auth()
     def toggle_detailed_logs(self):
+        self.check_permitted(lazylibrarian.perm_logs)
         detail = CONFIG.get_bool('DETAILEDUILOG')
         CONFIG.set_bool('DETAILEDUILOG', not detail)
         raise cherrypy.HTTPRedirect("logs")
@@ -9442,6 +9443,7 @@ class WebInterface:
     @cherrypy.expose
     @require_auth()
     def get_support_zip(self):
+        self.check_permitted(lazylibrarian.perm_logs)
         # Save the redacted log and config to a zipfile
         self.label_thread('SAVELOG')
         logger = logging.getLogger(__name__)
@@ -9454,6 +9456,7 @@ class WebInterface:
     @cherrypy.expose
     @require_auth()
     def log_header(self):
+        self.check_permitted(lazylibrarian.perm_logs)
         # Return the log header info
         result = log_header()
         return result
@@ -9469,6 +9472,7 @@ class WebInterface:
     @require_auth()
     @cherrypy.tools.json_out()
     def get_log(self, iDisplayStart=0, iDisplayLength=100, iSortCol_0=0, sSortDir_0="desc", sSearch="", **kwargs):
+        self.check_permitted(lazylibrarian.perm_logs)
         # kwargs is used by datatables to pass params
         logger = logging.getLogger(__name__)
         rows = filtered = []

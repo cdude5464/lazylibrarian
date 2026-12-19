@@ -16,7 +16,6 @@
 
 import logging
 import time
-import traceback
 from urllib.parse import quote, quote_plus, urlencode
 
 from rapidfuzz import fuzz
@@ -135,12 +134,12 @@ class GoogleBooks:
                                 if not in_cache:
                                     api_hits += 1
                                 number_results = jsonresults['totalItems']
-                                self.logger.debug(f"Searching url: {url}")
+                                self.logger.debug("Google Books search response received")
                             if number_results == 0:
                                 self.logger.warning(f'Found no results for {api_value} with value: {searchterm}')
                                 break
                         except Exception as err:
-                            errmsg = str(err)
+                            errmsg = type(err).__name__
                             self.logger.warning(
                                 f'Google Books API Error [{errmsg}]: Check your API key or wait a while')
                             break
@@ -252,8 +251,8 @@ class GoogleBooks:
                 f"The Google Books API was hit {api_hits} {plural(api_hits, 'time')} for searchterm: {fullterm}")
             queue.put(resultlist)
 
-        except Exception:
-            self.logger.error(f'Unhandled exception in GB.find_results: {traceback.format_exc()}')
+        except Exception as err:
+            self.logger.error(f'Unhandled exception in GB.find_results: {type(err).__name__}')
 
     def get_author_books(self, authorid=None, authorname=None, bookstatus="Skipped",
                          audiostatus="Skipped", entrystatus='Active', refresh=False, reason='gb.get_author_books'):
@@ -306,7 +305,7 @@ class GoogleBooks:
                                 api_hits += 1
                             number_results = jsonresults['totalItems']
                     except Exception as err:
-                        errmsg = str(err)
+                        errmsg = type(err).__name__
                         self.logger.warning(f'Google Books API Error [{errmsg}]: Check your API key or wait a while')
                         break
 
@@ -690,8 +689,8 @@ class GoogleBooks:
                     f"[{authorname}] Book processing complete: Added {added_count} "
                     f"{plural(added_count, 'book')} to the database")
 
-        except Exception:
-            self.logger.error(f'Unhandled exception in GB.get_author_books: {traceback.format_exc()}')
+        except Exception as err:
+            self.logger.error(f'Unhandled exception in GB.get_author_books: {type(err).__name__}')
         finally:
             db.close()
 
